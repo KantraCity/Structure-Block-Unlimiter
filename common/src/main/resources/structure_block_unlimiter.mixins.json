@@ -1,0 +1,17 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "com.github.KantraCity.structure_block_unlimiter.mixin",
+  "compatibilityLevel": "${mixin_compat_level}",
+  "mixins": [
+    "StructureBlockEntityMixin"
+  ],
+  "client": [
+    "StructureBlockEditScreenMixin",
+    "StructureBlockRendererMixin"
+  ],
+  "server": [],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

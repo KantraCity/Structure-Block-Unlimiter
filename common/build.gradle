@@ -1,0 +1,50 @@
+architectury {
+    common(rootProject.platforms.split(","))
+}
+
+sourceSets {
+    main {
+        java {
+            // Direction.getNearest vs Direction.getApproximateNearest
+            srcDir rootProject.ext.usesApproxNearest ? "src/compat/dir_approx/java" : "src/compat/dir_legacy/java"
+            // StructureBlockEntity.loadAdditional(CompoundTag, HolderLookup.Provider) vs ValueInput
+            srcDir rootProject.ext.usesValueInput ? "src/compat/sbe_value_input/java" : "src/compat/sbe_nbt/java"
+            // ServerPlayer.serverLevel() vs ServerPlayer.level()
+            srcDir rootProject.ext.usesServerLevelOnPlayer ? "src/compat/level_modern/java" : "src/compat/level_legacy/java"
+            // KeyMapping(String) vs KeyMapping(KeyMapping.Category)
+            srcDir rootProject.ext.usesKeyMappingCategory ? "src/compat/key_category/java" : "src/compat/key_string/java"
+            // ResourceLocation vs Identifier
+            srcDir rootProject.ext.usesIdentifier ? "src/compat/id_modern/java" : "src/compat/id_legacy/java"
+            // InputConstants.Type.KEYSYM vs KEYBOARD (SDL3 in 26.3+)
+            srcDir rootProject.ext.usesInputConstantsKeyboard ? "src/compat/input_sdl/java" : "src/compat/input_glfw/java"
+            // Minecraft.screen/setScreen vs Minecraft.gui.screen()/setScreen()
+            srcDir rootProject.ext.usesGuiScreen ? "src/compat/screen_gui/java" : "src/compat/screen_legacy/java"
+            // ServerPlayer.displayClientMessage vs sendSystemMessage
+            srcDir rootProject.ext.usesSendSystemMessage ? "src/compat/msg_modern/java" : "src/compat/msg_legacy/java"
+            // StructureBlockEntity / ServerboundSetStructureBlockPacket strict flag (1.21.5+)
+            srcDir rootProject.ext.usesStrictMode ? "src/compat/strict_supported/java" : "src/compat/strict_none/java"
+            // StructureBlockRenderer vs BlockEntityWithBoundingBoxRenderer
+            srcDir rootProject.ext.usesBboxRenderer ? "src/compat/renderer_bbox/java" : "src/compat/renderer_legacy/java"
+        }
+    }
+}
+
+dependencies {
+    // Only for @Environment / mixin annotations in common; do not reference other Fabric Loader classes here.
+    if (rootProject.ext.mcUnobfuscated) {
+        implementation "net.fabricmc:fabric-loader:${rootProject.ext.fabricLoaderVersion}"
+    } else {
+        modImplementation "net.fabricmc:fabric-loader:${rootProject.ext.fabricLoaderVersion}"
+    }
+}
+
+processResources {
+    def props = [
+            mod_id            : rootProject.mod_id,
+            mixin_compat_level: rootProject.ext.mixinCompatLevel,
+    ]
+    inputs.properties props
+    filesMatching("structure_block_unlimiter.mixins.json") {
+        expand props
+    }
+}

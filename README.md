@@ -1,89 +1,102 @@
 # Structure Block Unlimiter
 
-[![Версия Minecraft](https://img.shields.io/badge/Minecraft-1.21.1-green.svg?style=for-the-badge)](https://www.minecraft.net)
-[![Modloader](https://img.shields.io/badge/Modloader-NeoForge-blue.svg?style=for-the-badge)](https://neoforged.net/)
+[![Minecraft](https://img.shields.io/badge/Minecraft-1.21--26.3-green.svg?style=for-the-badge)](https://www.minecraft.net)
+[![Modloader](https://img.shields.io/badge/Modloader-Fabric%20%7C%20NeoForge-blue.svg?style=for-the-badge)](https://fabricmc.net/)
+[![Architecture](https://img.shields.io/badge/Multi--loader-Architectury-orange.svg?style=for-the-badge)](https://docs.architectury.dev/)
 [![License](https://img.shields.io/badge/License-MIT-lightgrey.svg?style=for-the-badge)](https://opensource.org/licenses/MIT)
 
-A simple, quality-of-life mod that removes the vanilla restrictions on Minecraft's Structure Block, unlocking its true potential for builders, server admins, and creative minds. Save, load, and manage massive structures with ease and precision!
+A simple, quality-of-life mod that removes the vanilla restrictions on Minecraft's Structure Block, unlocking its true potential for builders, server admins, and creative minds. Now built on **Architectury** for both **Fabric** and **NeoForge** with support from **Minecraft 1.21 up to 26.3** — with **no extra Architectury API runtime dependency** required!
 
 ---
 
 ## Features
 
-Have you ever tried to save your megastructure, sprawling city, or complex redstone contraption, only to be stopped by the frustrating **48x48x48 block limit**? This mod fixes that and adds powerful new tools for on-the-fly manipulation.
+Have you ever tried to save your megastructure, sprawling city, or complex redstone contraption, only to be stopped by the frustrating **48x48x48 block limit**? This mod fixes that and adds powerful tools for on-the-fly manipulation.
 
--   ✅ **Fully Configurable Size Limit:** The maximum size of a structure is increased from a tiny `48x48x48` to a massive **`512x512x512`** blocks by default. You can change this limit in the config file to whatever your machine can handle!
-
--   ✅ **Extended Render Distance:** The structure's bounding box is now visible from much further away, increased from `96` to **`256`** blocks by default (also configurable). No more running back and forth to see if your alignment is correct.
-
--   ✅ **"Re-open Last" Keybind:** A configurable keybind (default: `G`) allows you to instantly re-open the GUI of the last Structure Block you interacted with, no matter where you are in the world. A huge time-saver!
-
--   ✅ **Dynamic Grid Resizing (New!):** Intuitively resize the structure area without opening the GUI! Simply look at a face of the bounding box and use the new keybinds (default: `Up/Down Arrows`) to push it away or pull it closer. It works from both inside and outside the box.
-
--   ✅ **Dynamic Grid Shifting (New!):** Nudge the entire structure area one block at a time. A new keybind (default: `V`) moves the bounding box in the direction you are looking, allowing for precise, quick positioning.
-
--   ✅ **Client + Server:** This mod is required on both the client and the server to enable all features.
-
--   ✅ **Lightweight & Vanilla-Friendly:** No new blocks, no new items. Just powerful tweaks to a vanilla feature that make it infinitely more useful.
+- **Fully Configurable Size Limit:** Increases the maximum size and offset per axis from `48` to **`512`** blocks by default (configurable in TOML).
+- **Extended Render Distance:** Increases the structure bounding box view distance from `96` to **`256`** blocks by default (configurable).
+- **"Re-open Last" Keybind (`G`):** Instantly re-open the GUI of the last Structure Block you interacted with.
+- **Dynamic Grid Resizing (`Up` / `Down` Arrows):** Look in a direction and push/pull the matching face of the bounding box by `1` block (or `5` blocks while holding Shift).
+- **Dynamic Grid Shifting (`V`):** Nudge the entire structure area by `1` block (or `5` blocks while holding Shift) in the direction you are looking.
+- **Strict Mode Preserved (1.21.5+):** Properly forwards the vanilla `strict` placement flag in custom packets.
+- **Client + Server:** Required on both the client and the server.
+- **Lightweight & Vanilla-Friendly:** No new blocks or items. Zero extra runtime dependencies on NeoForge; Fabric only requires Fabric API.
 
 ---
-## How It Looks
 
-#### Increased Bounding Box Render Distance
-*See your entire project outline from afar.*
+## Supported Versions
 
-![Screenshot of increased render distance](https://imgur.com/1opRaX6.png)
+Built with **Architectury Plugin 3.5**, **Architectury Loom 1.17** (`loom` for remapped 1.21.x, `loom-no-remap` for unobfuscated 26.x), and **Gradle 9.7**:
 
-<br>
-
-#### New "Re-open Last" Keybind
-*Instantly access the Structure Block GUI from anywhere.*
-
-![Screenshot of keybind usage 1](https://imgur.com/IOSaLsY.png)
-![Screenshot of keybind usage 2](https://imgur.com/W2O0ATj.png)
+| Build Target | Supported Minecraft Versions | Loaders | Java |
+| --- | --- | --- | --- |
+| `26.3` | `26.3` | Fabric, NeoForge | 25 |
+| `26.2` | `26.2` | Fabric, NeoForge | 25 |
+| `26.1.2` | `26.1` – `26.1.2` | Fabric, NeoForge | 25 |
+| `1.21.11` | `1.21.11` | Fabric, NeoForge | 21 |
+| `1.21.10` | `1.21.9` – `1.21.10` | Fabric, NeoForge | 21 |
+| `1.21.8` | `1.21.6` – `1.21.8` | Fabric, NeoForge | 21 |
+| `1.21.5` | `1.21.5` | Fabric, NeoForge | 21 |
+| `1.21.4` | `1.21.2` – `1.21.4` | Fabric, NeoForge | 21 |
+| `1.21.1` | `1.21` – `1.21.1` | Fabric, NeoForge | 21 |
 
 ---
 
 ## Configuration
 
-This mod is fully configurable. After running the game once, a config file will be generated in `config/structure_block_unlimiter-common.toml`.
+After launching the game once, a config file is created at `config/structure_block_unlimiter-common.toml` (identical format on both Fabric and NeoForge, preserving existing configs from 1.x):
 
 ```toml
-
-#The maximum size (per axis) that a Structure Block can save or load.
-#Vanilla default is 48.
+["Structure Block Settings"]
+# The maximum size (per axis) that a Structure Block can save or load.
+# Vanilla default is 48.
 # Default: 512
-# Range: > 1
+# Range: >= 1
 max_structure_size = 512
 
-#The distance in blocks from which the structure's bounding box is visible.
-#Vanilla default is 96.
+# The distance in blocks from which the structure's bounding box is visible.
+# Vanilla default is 96.
 # Default: 256
-# Range: > 16
+# Range: >= 16
 render_distance = 256
 ```
 
-The keybind can be changed in the standard Minecraft controls menu, under the category **"Structure Block Unlimiter"**.
+All keybinds can be changed in the standard Minecraft Controls menu under **"Structure Block Unlimiter"**.
 
 ---
 
 ## Installation
 
-This mod is required on both the server and all connecting clients.
+Install the matching `.jar` for your loader and Minecraft version on **both the client and the server**:
 
-1.  Make sure you have [NeoForge](https://neoforged.net/) installed.
-2.  Download the latest `.jar` file from the [Releases](https://github.com/KantraCity/Structure-Block-Unlimiter/releases) page.
-3.  Place the `.jar` file into your `mods` folder (and the server's `mods` folder if applicable).
-4.  Restart the game/server.
-
-## How It Works (For the curious)
-
-This mod uses Mixins to perform its changes. It modifies the `StructureBlockEntity` to allow larger sizes to be saved to disk, patches the `ServerboundSetStructureBlockPacket` to allow sending larger coordinates over the network, and modifies the `StructureBlockRenderer` to increase the render distance. The keybind feature is implemented using NeoForge's event system and custom network packets.
-
-## For Developers & Modpack Creators
-
-You are welcome to include this mod in any modpack! The mod is licensed under the MIT License, so feel free to use it in your projects.
+- **Fabric:** Requires [Fabric Loader](https://fabricmc.net/) and [Fabric API](https://modrinth.com/mod/fabric-api).
+- **NeoForge:** Requires [NeoForge](https://neoforged.net/). No extra library dependencies required.
 
 ---
 
-*This mod is a utility created to solve a specific vanilla limitation and is designed to be compatible with other mods.*
+## Project Structure & Building
+
+```text
+common/    Shared mod logic, config, networking payloads, and mixins
+fabric/    Fabric loader entrypoint, networking & keybind bindings
+neoforge/  NeoForge loader entrypoint, networking & keybind bindings
+versions/  Per-version dependency and compatibility range definitions
+```
+
+Build a single target version:
+
+```bash
+./gradlew :fabric:build :neoforge:build -PmcVersion=26.3
+```
+
+Build all release targets (1.21.1 through 26.3):
+
+```bash
+./gradlew buildAll
+```
+
+---
+
+## License
+
+Licensed under the [MIT License](LICENSE). You are welcome to include this mod in any modpack!

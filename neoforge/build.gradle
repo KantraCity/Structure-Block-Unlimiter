@@ -1,0 +1,116 @@
+plugins {
+    id "com.gradleup.shadow"
+}
+
+architectury {
+    platformSetupLoomIde()
+    neoForge()
+}
+
+def isUnobf = rootProject.ext.mcUnobfuscated
+
+sourceSets {
+    main {
+        java {
+            if (rootProject.ext.usesNeoGetDist) {
+                srcDir "src/compat/nf_modern/java"
+            } else if (rootProject.ext.usesNeoClientPacketDist) {
+                srcDir "src/compat/nf_mid/java"
+            } else {
+                srcDir "src/compat/nf_legacy/java"
+            }
+            srcDir rootProject.ext.usesNeoRegistrarNoModId ? "src/compat/nf_reg_v2/java" : "src/compat/nf_reg_v1/java"
+        }
+    }
+}
+
+configurations {
+    common {
+        canBeResolved = true
+        canBeConsumed = false
+    }
+    compileClasspath.extendsFrom common
+    runtimeClasspath.extendsFrom common
+    developmentNeoForge.extendsFrom common
+
+    shadowBundle {
+        canBeResolved = true
+        canBeConsumed = false
+    }
+}
+
+dependencies {
+    neoForge "net.neoforged:neoforge:${rootProject.ext.neoforgeVersion}"
+
+    if (isUnobf) {
+        common(project(path: ":common")) { transitive = false }
+    } else {
+        common(project(path: ":common", configuration: "namedElements")) { transitive = false }
+    }
+
+    shadowBundle(project(path: ":common", configuration: "transformProductionNeoForge")) { transitive = false }
+}
+
+processResources {
+    def props = [
+            mod_id                 : rootProject.mod_id,
+            mod_name               : rootProject.mod_name,
+            mod_version            : rootProject.mod_version,
+            mod_description        : rootProject.mod_description,
+            mod_authors            : rootProject.mod_authors,
+            mod_license            : rootProject.mod_license,
+            mod_homepage           : rootProject.mod_homepage,
+            minecraft_version_range: rootProject.ext.neoforgeMcRange,
+            neo_version_range      : rootProject.ext.neoforgeVersionRange,
+            loader_version_range   : rootProject.ext.fmlLoaderRange,
+    ]
+    inputs.properties props
+    filesMatching("META-INF/neoforge.mods.toml") {
+        expand props
+    }
+}
+
+if (isUnobf) {
+    jar {
+        archiveClassifier = "raw"
+    }
+
+    shadowJar {
+        exclude "fabric.mod.json"
+        exclude "architectury.common.json"
+        dependsOn jar
+        mainSpec.sourcePaths.clear()
+        from(zipTree(jar.archiveFile))
+        configurations = [project.configurations.shadowBundle]
+        archiveClassifier = null
+        zip64 = true
+        from rootProject.file("LICENSE")
+    }
+
+    assemble.dependsOn shadowJar
+} else {
+    shadowJar {
+        exclude "fabric.mod.json"
+        exclude "architectury.common.json"
+        configurations = [project.configurations.shadowBundle]
+        archiveClassifier = "dev-shadow"
+    }
+
+    remapJar {
+        inputFile.set(shadowJar.archiveFile)
+        dependsOn shadowJar
+        archiveClassifier = null
+    }
+
+    jar {
+        archiveClassifier = "dev"
+    }
+
+    assemble.dependsOn remapJar
+}
+
+sourcesJar {
+    def commonSources = project(":common").sourcesJar
+    dependsOn commonSources
+    from commonSources.archiveFile.map { zipTree(it) }
+}

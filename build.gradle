@@ -1,200 +1,174 @@
 plugins {
-    id 'java-library'
-    id 'maven-publish'
-    id 'idea'
-    id 'net.neoforged.moddev' version '2.0.107'
-    id 'org.jetbrains.kotlin.jvm'
+    id "architectury-plugin" version "${architectury_plugin_version}"
+    id "dev.architectury.loom" version "${loom_version}" apply false
+    id "dev.architectury.loom-no-remap" version "${loom_version}" apply false
+    id "com.gradleup.shadow" version "${shadow_plugin_version}" apply false
+    id "maven-publish"
 }
 
-def supportedVersions = ["1.21"] + (1..8).collect { "1.21.${it}" }
-def mcVersionProp = project.findProperty('mcVersion') ?: supportedVersions.last()
-// Переопределяем minecraft_version из gradle.properties
-project.ext.minecraft_version = mcVersionProp
-println ">>> Configuring for Minecraft version: ${project.minecraft_version}"
-
-version = mod_version
-group = mod_group_id
-
-repositories {
-    mavenLocal()
-    mavenCentral()
+// Resolve target Minecraft version from -PmcVersion=<ver> or gradle.properties default
+def targetMcVersion = (project.findProperty("mcVersion") ?: rootProject.default_mc_version).toString()
+def versionPropsFile = rootProject.file("versions/${targetMcVersion}.properties")
+if (!versionPropsFile.exists()) {
+    def available = rootProject.file("versions").listFiles()
+            ?.findAll { it.name.endsWith(".properties") }
+            ?.collect { it.name - ".properties" }
+            ?.sort()
+    throw new GradleException("Unknown mcVersion '${targetMcVersion}'. Available: ${available}")
 }
 
-base {
-    archivesName = mod_id
+def versionProps = new Properties()
+versionPropsFile.withInputStream { versionProps.load(it) }
+
+def isUnobfuscated = versionProps.getProperty("unobfuscated", "false").toBoolean()
+def targetJava = versionProps.getProperty("java_version", isUnobfuscated ? "25" : "21").toInteger()
+
+// Parse numeric MC version helper: "1.21.11" -> [1, 21, 11], "26.1.2" -> [26, 1, 2]
+def parseMc = { String v ->
+    def parts = v.split("\\.").collect { it.toInteger() }
+    while (parts.size() < 3) parts << 0
+    return parts
+}
+def mcAtLeast = { String minVer ->
+    def cur = parseMc(targetMcVersion)
+    def min = parseMc(minVer)
+    for (int i = 0; i < 3; i++) {
+        if (cur[i] != min[i]) return cur[i] > min[i]
+    }
+    return true
 }
 
-java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+ext {
+    mcVersion = targetMcVersion
+    mcUnobfuscated = isUnobfuscated
+    mcJavaVersion = targetJava
+    mcVersionProps = versionProps
+    mcAtLeastFn = mcAtLeast
 
-neoForge {
-    // Specify the version of NeoForge to use.
-    version = project.neo_version
+    fabricLoaderVersion = versionProps.getProperty("fabric_loader_version")
+    fabricApiVersion = versionProps.getProperty("fabric_api_version")
+    neoforgeVersion = versionProps.getProperty("neoforge_version")
 
-    // This line is optional. Access Transformers are automatically detected
-    // accessTransformers.add('src/main/resources/META-INF/accesstransformer.cfg')
+    fabricMcRange = versionProps.getProperty("fabric_mc_range")
+    neoforgeMcRange = versionProps.getProperty("neoforge_mc_range")
+    neoforgeVersionRange = versionProps.getProperty("neoforge_version_range")
+    fmlLoaderRange = versionProps.getProperty("fml_loader_range")
+    mixinCompatLevel = "JAVA_${targetJava}"
 
-    // Default run configurations.
-    // These can be tweaked, removed, or duplicated as needed.
-    runs {
-        client {
-            client()
-            systemProperty 'mixin.env.remapRefMap', 'true' // ПРАВИЛЬНО
-            systemProperty 'mixin.env.refMapRemappingFile', "${project}/createSrgToMcp/output.srg" // ПРАВИЛЬНО И УЛУЧШЕНО
+    // Feature gates across Minecraft 1.21 -> 26.3
+    usesApproxNearest = mcAtLeast("1.21.2")
+    usesValueInput = mcAtLeast("1.21.6")
+    usesServerLevelOnPlayer = mcAtLeast("1.21.6")
+    usesKeyMappingCategory = mcAtLeast("1.21.9")
+    usesIdentifier = mcAtLeast("1.21.11")
+    usesFabric26Api = mcAtLeast("26.1")
+    usesNeoClientPacketDist = mcAtLeast("1.21.6")
+    usesNeoGetDist = mcAtLeast("1.21.9")
+    usesNeoRegistrarNoModId = mcAtLeast("1.21.2")
+    usesInputConstantsKeyboard = mcAtLeast("26.3")
+    usesGuiScreen = mcAtLeast("26.2")
+    usesSendSystemMessage = mcAtLeast("26.1")
+    usesStrictMode = mcAtLeast("1.21.5")
+    usesBboxRenderer = mcAtLeast("1.21.5")
 
-            // Comma-separated list of namespaces to load gametests from. Empty = all namespaces.
-            systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
-        }
+    // Default release targets covering every ABI boundary from 1.21 to 26.3
+    releaseVersions = [
+            "1.21.1",
+            "1.21.4",
+            "1.21.5",
+            "1.21.8",
+            "1.21.10",
+            "1.21.11",
+            "26.1.2",
+            "26.2",
+            "26.3"
+    ]
+}
 
-        server {
-            server()
-            systemProperty 'mixin.env.remapRefMap', 'true'
-            systemProperty 'mixin.env.refMapRemappingFile', "${project}/createSrgToMcp/output.srg"
-            systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
-        }
+logger.lifecycle(">>> Structure Block Unlimiter: MC ${targetMcVersion} (${isUnobfuscated ? 'unobfuscated' : 'remapped'}, Java ${targetJava})")
 
-        // This run config launches GameTestServer and runs all registered gametests, then exits.
-        // By default, the server will crash when no gametests are provided.
-        // The gametest system is also enabled by default for other run configs under the /test command.
-        gameTestServer {
-            type = "gameTestServer"
-            systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
-        }
+architectury {
+    minecraft = targetMcVersion
+}
 
-        data {
-            data()
+allprojects {
+    apply plugin: "java-library"
+    apply plugin: "architectury-plugin"
 
-            // example of overriding the workingDirectory set in configureEach above, uncomment if you want to use it
-            // gameDirectory = project.file('run-data')
+    group = rootProject.mod_group_id
+    version = "${rootProject.mod_version}+${targetMcVersion}"
 
-            // Specify the modid for data generation, where to output the resulting resource, and where to look for existing resources.
-            programArguments.addAll '--mod', project.mod_id, '--all', '--output', file('src/generated/resources/').getAbsolutePath(), '--existing', file('src/main/resources/').getAbsolutePath()
-        }
-
-        // applies to all the run configs above
-        configureEach {
-            // Recommended logging data for a userdev environment
-            // The markers can be added/remove as needed separated by commas.
-            // "SCAN": For mods scan.
-            // "REGISTRIES": For firing of registry events.
-            // "REGISTRYDUMP": For getting the contents of all registries.
-            systemProperty 'forge.logging.markers', 'REGISTRIES'
-
-            // Recommended logging level for the console
-            // You can set various levels here.
-            // Please read: https://stackoverflow.com/questions/2031163/when-to-use-the-different-log-levels
-            logLevel = org.slf4j.event.Level.DEBUG
-        }
+    base {
+        archivesName = "${rootProject.mod_id}-${project.name}"
     }
 
-    mods {
-        // define mod <-> source bindings
-        // these are used to tell the game which sources are for which mod
-        // mostly optional in a single mod project
-        // but multi mod projects should define one per mod
-        "${mod_id}" {
-            sourceSet(sourceSets.main)
-        }
-    }
-}
-
-// Include resources generated by data generators.
-sourceSets.main.resources { srcDir 'src/generated/resources' }
-
-
-dependencies {
-    // Example mod dependency with JEI
-    // The JEI API is declared for compile time use, while the full JEI artifact is used at runtime
-    // compileOnly "mezz.jei:jei-${mc_version}-common-api:${jei_version}"
-    // compileOnly "mezz.jei:jei-${mc_version}-forge-api:${jei_version}"
-    // runtimeOnly "mezz.jei:jei-${mc_version}-forge:${jei_version}"
-
-    // Example mod dependency using a mod jar from ./libs with a flat dir repository
-    // This maps to ./libs/coolmod-${mc_version}-${coolmod_version}.jar
-    // The group id is ignored when searching -- in this case, it is "blank"
-    // implementation "blank:coolmod-${mc_version}:${coolmod_version}"
-
-    // Example mod dependency using a file as dependency
-    // implementation files("libs/coolmod-${mc_version}-${coolmod_version}.jar")
-
-    // Example project dependency using a sister or child project:
-    // implementation project(":myproject")
-
-    // For more info:
-    // http://www.gradle.org/docs/current/userguide/artifact_dependencies_tutorial.html
-    // http://www.gradle.org/docs/current/userguide/dependency_management.html
-}
-
-// This block of code expands all declared replace properties in the specified resource targets.
-// A missing property will result in an error. Properties are expanded using ${} Groovy notation.
-var generateModMetadata = tasks.register("generateModMetadata", ProcessResources) {
-    var replaceProperties = [minecraft_version      : minecraft_version,
-                             minecraft_version_range: minecraft_version_range,
-                             neo_version            : neo_version,
-                             neo_version_range      : neo_version_range,
-                             loader_version_range   : loader_version_range,
-                             mod_id                 : mod_id,
-                             mod_name               : mod_name,
-                             mod_license            : mod_license,
-                             mod_version            : mod_version,
-                             mod_authors            : mod_authors,
-                             mod_description        : mod_description]
-    inputs.properties replaceProperties
-    expand replaceProperties
-    from "src/main/templates"
-    into "build/generated/sources/modMetadata"
-}
-
-// Include the output of "generateModMetadata" as an input directory for the build
-// this works with both building through Gradle and the IDE.
-sourceSets.main.resources.srcDir generateModMetadata
-// To avoid having to run "generateModMetadata" manually, make it run on every project reload
-neoForge.ideSyncTask generateModMetadata
-
-// Example configuration to allow publishing using the maven-publish plugin
-publishing {
-    publications {
-        register('mavenJava', MavenPublication) {
-            from components.java
-        }
-    }
     repositories {
-        maven {
-            url "file://${project.projectDir}/repo"
+        mavenLocal()
+        mavenCentral()
+        maven { url = "https://maven.fabricmc.net/" }
+        maven { url = "https://maven.architectury.dev/" }
+        maven { url = "https://maven.neoforged.net/releases/" }
+    }
+
+    tasks.withType(JavaCompile).configureEach {
+        options.encoding = "UTF-8"
+        options.release = targetJava
+    }
+
+    java {
+        toolchain {
+            languageVersion = JavaLanguageVersion.of(targetJava)
+        }
+        withSourcesJar()
+    }
+}
+
+subprojects {
+    apply plugin: isUnobfuscated ? "dev.architectury.loom-no-remap" : "dev.architectury.loom"
+
+    loom {
+        silentMojangMappingsLicense()
+    }
+
+    dependencies {
+        minecraft "com.mojang:minecraft:${targetMcVersion}"
+        if (!isUnobfuscated) {
+            mappings loom.officialMojangMappings()
         }
     }
 }
 
-// IDEA no longer automatically downloads sources/javadoc jars for dependencies, so we need to explicitly enable the behavior.
-idea {
-    module {
-        downloadSources = true
-        downloadJavadoc = true
-    }
-}
-
-tasks.named('jar', Jar).configure {
-    // Добавляем классификатор к имени файла, чтобы они не перезаписывались
-    archiveClassifier.set(project.minecraft_version)
-}
-
-supportedVersions.each { ver ->
-    task "buildFor_${ver.replace('.', '_')}"(type: Exec) {
-        group = "Build All Versions"
-        description = "Builds the mod for Minecraft ${ver}"
-
+// Convenience tasks for building all supported target versions
+rootProject.ext.releaseVersions.each { ver ->
+    def safe = ver.replace(".", "_")
+    tasks.register("buildFor_${safe}", Exec) {
+        group = "build all versions"
+        description = "Builds Fabric and NeoForge JARs for Minecraft ${ver}"
+        workingDir = rootProject.projectDir
         if (System.getProperty("os.name").toLowerCase().contains("windows")) {
-            commandLine 'cmd', '/c', "gradlew.bat build -PmcVersion=${ver}"
+            commandLine "cmd", "/c", "gradlew.bat", ":fabric:build", ":neoforge:build", "-PmcVersion=${ver}"
         } else {
-            commandLine './gradlew', 'build', "-PmcVersion=${ver}"
+            commandLine "./gradlew", ":fabric:build", ":neoforge:build", "-PmcVersion=${ver}"
         }
     }
 }
 
-task buildAll(group: "Build All Versions") {
-    description = "Builds JARs for all supported Minecraft versions."
-    dependsOn tasks.matching { it.name.startsWith('buildFor_') }
-    doLast {
-        println "\n>>> All versions have been built successfully!"
-        println ">>> JAR files are located in build/libs/"
+tasks.register("buildAll") {
+    group = "build all versions"
+    description = "Builds Fabric and NeoForge JARs for all release target versions (1.21.1 to 26.3)."
+    dependsOn tasks.matching { it.name.startsWith("buildFor_") }
+}
+
+tasks.register("collectJars", Copy) {
+    group = "build all versions"
+    description = "Collects built Fabric and NeoForge JARs into build/dist/"
+    into layout.buildDirectory.dir("dist")
+    from("fabric/build/libs") {
+        include "*.jar"
+        exclude "*-dev*.jar", "*-sources.jar", "*-raw.jar"
+    }
+    from("neoforge/build/libs") {
+        include "*.jar"
+        exclude "*-dev*.jar", "*-sources.jar", "*-raw.jar"
     }
 }
